@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>TerribleDash - All Modes + Mobile + Bossfights</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: #222;
+      margin: 0;
+      overflow: hidden;
+    }
+    canvas {
+      background: #f5f5f5;
+      border: 3px solid #333;
+      box-shadow: 0 0 20px #000;
+      display: block;
+      max-width: 100vw;
+      max-height: 70vh;
+      touch-action: none;
+    }
+    #menu {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 2;
+      background: #fff;
+      padding: 16px 24px;
+      border-radius: 8px;
+      box-shadow: 0 0 16px #0003;
+      text-align: center;
+      min-width: 320px;
+    }
+    #menu button {
+      margin: 8px 6px;
+      padding: 10px 20px;
+      font-size: 18px;
+      border: none;
+      border-radius: 6px;
+      background: #29d;
+      color: #fff;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #menu button.hard {
+      background: #e33;
+    }
+    #menu button.mobile {
+      background: #4a5;
+    }
+    #menu button.selected {
+      border: 2px solid #333;
+      background: #17d;
+    }
+    #menu button:hover {
+      background: #2277bb;
+    }
+    #instructions {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1;
+      color: #fff;
+      background: #222a;
+      padding: 6px 16px;
+      border-radius: 0 0 10px 10px;
+      font-size: 16px;
+      text-align: center;
+      min-width: 340px;
+      pointer-events: none;
+    }
+    #mobile-controls {
+      display: none;
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 3;
+      width: 95vw;
+      max-width: 600px;
+      text-align: center;
+    }
+    #mobile-controls button {
+      margin: 0 12px;
+      padding: 16px 24px;
+      font-size: 22px;
+      border: none;
+      border-radius: 25px;
+      background: #29d;
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 2px 8px #0003;
+      transition: background 0.2s;
+      min-width: 80px;
+    }
+    #mobile-controls button:active {
+      background: #2277bb;
+    }
+    #music-player {
+      position: absolute;
+      top: 70px;
+      right: 10px;
+      z-index: 4;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 0 10px #0002;
+      padding: 4px 10px 8px 10px;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 220px;
+    }
+    #music-player span {
+      font-size: 13px;
+      color: #222;
+      text-align: center;
+      margin-top: 2px;
+      margin-bottom: 2px;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      display: block;
+    }
+    #music-player audio {
+      width: 200px;
+      margin-bottom: 6px;
+      outline: none;
+    }
+    #music-player button {
+      margin-top: 4px;
+      font-size: 13px;
+      padding: 2px 10px;
+      background: #29d;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    @media (max-width: 700px) {
+      canvas { max-width: 99vw; max-height: 60vh; }
+      #menu { min-width: 210px; }
+      #music-player { top: 50px; right: auto; left: 50%; transform: translateX(-50%); }
+      #instructions { min-width: 220px; font-size: 14px;}
+      #mobile-controls button { font-size: 19px; min-width: 60px; padding: 14px 14px;}
+    }
+  </style>
+</head>
+<body>
+  <div id="menu">
+    <h2>Choose Game Mode</h2>
+    <button onclick="startGame('classic',false,false)">Classic</button>
+    <button onclick="startGame('platformer',false,false)">Platformer</button>
+    <button onclick="startGame('wave',false,false)">Wave</button>
+    <button onclick="startGame('spider',false,false)">Spider</button>
+    <br>
+    <button class="hard" onclick="startGame('classic',true,false)">Classic Hard</button>
+    <button class="hard" onclick="startGame('platformer',true,false)">Platformer Hard</button>
+    <button class="hard" onclick="startGame('wave',true,false)">Wave Hard</button>
+    <button class="hard" onclick="startGame('spider',true,false)">Spider Hard</button>
+    <br>
+    <button class="mobile" id="mobileModeBtn" onclick="toggleMobileMode()">Mobile Mode: Off</button>
+    <p style="font-size:14px; color:#555;">
+      Classic: Jump over obstacles.<br>
+      Platformer: Move & jump on platforms.<br>
+      Wave: Hold/click to go up, dodge walls.<br>
+      <b>Spider: Tap/press to flip gravity, dodge pillars!</b>
+    </p>
+    <p style="font-size:14px; color:#29d;">NCS music auto-plays and can be changed by restarting.</p>
+  </div>
+  <div id="instructions"></div>
+  <canvas id="game" width="600" height="400"></canvas>
+  <div id="mobile-controls">
+    <button id="mobile-left">←</button>
+    <button id="mobile-jump">⤒</button>
+    <button id="mobile-right">→</button>
+    <button id="mobile-flip">⇅</button>
+  </div>
+  <div id="music-player"></div>
+  <script>
+    // NCS MP3 playlist from user's repo
+    const ncsTracks = [
+      {
+        url: "https://raw.githubusercontent.com/incRxYT/.mp3-files-for-terribledash/main/MDK%20-%20Button%20Masher%20%5BNCS%20Release%5D.mp3",
+        title: "MDK - Button Masher [NCS Release]"
+      },
+      {
+        url: "https://raw.githubusercontent.com/incRxYT/.mp3-files-for-terribledash/main/Warriyo%2C%20LXNGVX%20-%20Mortals%20Funk%20Remix%20%5BNCS%20Release%5D.mp3",
+        title: "Warriyo, LXNGVX - Mortals Funk Remix [NCS Release]"
+      },
+      {
+        url: "https://raw.githubusercontent.com/incRxYT/.mp3-files-for-terribledash/main/Warriyo%2C%20Laura%20Brehm%20-%20Mortals%20(feat.%20Laura%20Brehm)%20%5BNCS%20Release%5D.mp3",
+        title: "Warriyo, Laura Brehm - Mortals (feat. Laura Brehm) [NCS Release]"
+      },
+      {
+        url: "https://raw.githubusercontent.com/incRxYT/.mp3-files-for-terribledash/main/youth%C2%AE%20-%20a%20little%20break%20%5BNCS%20Release%5D.mp3",
+        title: "youth® - a little break [NCS Release]"
+      },
+    ];
+
+    function getRandomTrack() {
+      return ncsTracks[Math.floor(Math.random() * ncsTracks.length)];
+    }
+
+    let musicAudio = null;
+    function playMusic(track) {
+      if (musicAudio) {
+        musicAudio.pause();
+        musicAudio.currentTime = 0;
+      }
+      musicAudio = new Audio(track.url);
+      musicAudio.volume = 0.6;
+      musicAudio.loop = true;
+      let playPromise = musicAudio.play();
+      let musicPlayer = document.getElementById("music-player");
+      musicPlayer.innerHTML = `
+        <audio controls autoplay loop>
+          <source src="${track.url}" type="audio/mp3">
+          Your browser does not support audio.
+        </audio>
+        <span>Now Playing:<br>${track.title}</span>
+        <button onclick="skipTrack()">Skip Track</button>
+      `;
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {});
+      }
+    }
+    window.skipTrack = function () {
+      playMusic(getRandomTrack());
+    }
+
+    // DOM
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const menu = document.getElementById("menu");
+    const instructionsBox = document.getElementById("instructions");
+    const mobileControls = document.getElementById("mobile-controls");
+    let mobileLeft = document.getElementById("mobile-left");
+    let mobileJump = document.getElementById("mobile-jump");
+    let mobileRight = document.getElementById("mobile-right");
+    let mobileFlip = document.getElementById("mobile-flip");
+    let mobileModeBtn = document.getElementById("mobileModeBtn");
+
+    // Constants
+    const BASE_GRAVITY = 0.7;
+    const BASE_JUMP_POWER = -12;
+    const PLAYER_SIZE = 40;
+    const OBSTACLE_WIDTH = 30;
+    const OBSTACLE_MIN_HEIGHT = 40;
+    const OBSTACLE_MAX_HEIGHT = 80;
+    const BASE_SPEED = 6;
+    const GROUND_Y = canvas.height - 60;
+    const PLATFORM_WIDTH = 100;
+    const PLATFORM_HEIGHT = 16;
+    // Wave mode
+    const WAVE_SIZE = 30;
+    const BASE_WAVE_SPEED = 6;
+    const WAVE_GRAVITY = 0.5;
+    const WAVE_UP_POWER = -6;
+    const WAVE_OBSTACLE_WIDTH = 50;
+    const WAVE_GAP_HEIGHT = 120;
+    const WAVE_OBSTACLE_INTERVAL = 90;
+    // Spider mode
+    const SPIDER_SIZE = 30;
+    const BASE_SPIDER_SPEED = 6;
+    const SPIDER_OBSTACLE_WIDTH = 30;
+    const SPIDER_OBSTACLE_HEIGHT = 60;
+    const SPIDER_OBSTACLE_INTERVAL = 80;
+    const SPIDER_MARGIN = 6; // For lenient collision
+
+    // Hard mode dynamic speed
+    let hardMode = false;
+    let hardPhase = 0;
+    let hardPhaseTick = 0;
+    let speed, waveSpeed, spiderSpeed, gravity, jumpPower;
+    function updateHardModeSpeed() {
+      if (!hardMode) {
+        speed = BASE_SPEED;
+        waveSpeed = BASE_WAVE_SPEED;
+        spiderSpeed = BASE_SPIDER_SPEED;
+        gravity = BASE_GRAVITY;
+        jumpPower = BASE_JUMP_POWER;
+        return;
+      }
+      hardPhaseTick++;
+      if (hardPhaseTick > 180) {
+        hardPhaseTick = 0;
+        hardPhase = (hardPhase + 1) % 2;
+      }
+      if (hardPhase === 0) {
+        speed = BASE_SPEED * 2;
+        waveSpeed = BASE_WAVE_SPEED * 2;
+        spiderSpeed = BASE_SPIDER_SPEED * 2;
+        gravity = BASE_GRAVITY * 1.2;
+        jumpPower = BASE_JUMP_POWER * 1.1;
+      } else {
+        speed = BASE_SPEED * 0.7;
+        waveSpeed = BASE_WAVE_SPEED * 0.7;
+        spiderSpeed = BASE_SPIDER_SPEED * 0.7;
+        gravity = BASE_GRAVITY * 0.8;
+        jumpPower = BASE_JUMP_POWER * 0.95;
+      }
+    }
+
+    // Game state
+    let mode = null;
+    let player, obstacles, platforms, waveObstacles, spiderObstacles, frameCount, score, gameOver;
+    let holding = false;
+    let mobileMode = false;
+
+    // Bossfight state (Wave mode)
+    let waveBossActive = false;
+    let waveBossLevel = 0; // 0 = not yet, 1 = score 20, 2 = 40, etc
+    let waveBossTimer = 0;
+
+    function isMobile() {
+      return window.innerWidth < 700 || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || mobileMode;
+    }
+
+    function toggleMobileMode() {
+      mobileMode = !mobileMode;
+      mobileModeBtn.textContent = "Mobile Mode: " + (mobileMode ? "On" : "Off");
+      setInstructions();
+    }
+
+    function setInstructions() {
+      let hardText = hardMode ? "<span style='color:#e33'>Hard Mode: Fast/Slow alternating!</span><br>" : "";
+      let mobileText = isMobile() ? "<span style='color:#4a5'>Mobile controls enabled!</span><br>" : "";
+      if (mode === "classic") {
+        instructionsBox.innerHTML = hardText + mobileText + "Classic Mode: Jump (Space/W/↑/⤒). Dodge obstacles.<br>Press R to restart, F5 to change mode.";
+      }
+      else if (mode === "platformer") {
+        instructionsBox.innerHTML = hardText + mobileText + "Platformer: Move (A/D/←/→), Jump (Space/W/↑/⤒). Land on platforms.<br>Press R to restart, F5 to change mode.";
+      }
+      else if (mode === "wave") {
+        instructionsBox.innerHTML = hardText + mobileText + "Wave: Hold mouse or W/↑/⤒ to go up. Dodge walls.<br><span style='color:#e33'>Bossfights every 20 points!</span><br>Press R to restart, F5 to change mode.";
+      }
+      else if (mode === "spider") {
+        instructionsBox.innerHTML = hardText + mobileText + "Spider: Tap/press Space/W/↑/⇅ to flip gravity, dodge pillars!<br>Pillars appear 2 pixels behind.<br>Press R to restart, F5 to change mode.";
+      } else {
+        instructionsBox.innerHTML = "";
+      }
+      // Show/hide mobile controls
+      if (isMobile() && mode) {
+        mobileControls.style.display = "block";
+        mobileLeft.style.display = (mode === "platformer") ? "inline-block" : "none";
+        mobileRight.style.display = (mode === "platformer") ? "inline-block" : "none";
+        mobileJump.style.display = ["platformer","classic","wave"].includes(mode) ? "inline-block" : "none";
+        mobileFlip.style.display = (mode === "spider") ? "inline-block" : "none";
+      } else {
+        mobileControls.style.display = "none";
+      }
+    }
+
+    function startGame(selectedMode, isHard, isMobileOverride) {
+      mode = selectedMode;
+      hardMode = !!isHard;
+      hardPhase = 0;
+      hardPhaseTick = 0;
+      menu.style.display = "none";
+      if (typeof isMobileOverride !== "undefined") mobileMode = !!isMobileOverride;
+      setInstructions();
+      resetGame();
+      if (mode === "classic") spawnObstacle();
+      else if (mode === "platformer") spawnPlatforms(true);
+      else if (mode === "wave") spawnWaveObstacle();
+      else if (mode === "spider") spawnSpiderObstacle();
+      playMusic(getRandomTrack());
+      gameLoop();
+    }
+
+    function resetGame() {
+      player = {
+        x: 60,
+        y: GROUND_Y - PLAYER_SIZE,
+        vy: 0,
+        jumping: false,
+        onGround: false,
+        waveY: canvas.height / 2,
+        waveVy: 0,
+        spiderY: GROUND_Y - SPIDER_SIZE,
+        spiderGravity: 1,
+        spiderVy: 0,
+        canSpiderFlip: true,
+      };
+      obstacles = [];
+      platforms = [];
+      waveObstacles = [];
+      spiderObstacles = [];
+      frameCount = 0;
+      score = 0;
+      gameOver = false;
+      holding = false;
+      waveBossActive = false;
+      waveBossLevel = 0;
+      waveBossTimer = 0;
+      updateHardModeSpeed();
+    }
+
+    // --- Classic Mode ---
+    function spawnObstacle() {
+      const height = OBSTACLE_MIN_HEIGHT + Math.random() * (OBSTACLE_MAX_HEIGHT - OBSTACLE_MIN_HEIGHT);
+      obstacles.push({
+        x: canvas.width,
+        y: GROUND_Y - height,
+        width: OBSTACLE_WIDTH,
+        height: height,
+        passed: false,
+      });
+    }
+
+    // --- Platformer Mode ---
+    function spawnPlatforms(fullReset=false) {
+      platforms = [];
+      platforms.push({
+        x: 0,
+        y: GROUND_Y,
+        width: canvas.width,
+        height: PLATFORM_HEIGHT,
+      });
+      let x = canvas.width;
+      for (let i = 0; i < 12; i++) {
+        let platY = GROUND_Y - 80 - Math.random() * 120;
+        platforms.push({
+          x: x,
+          y: platY,
+          width: PLATFORM_WIDTH + Math.random() * 40,
+          height: PLATFORM_HEIGHT,
+        });
+        x += 120 + Math.random() * 60;
+      }
+      if (fullReset) {
+        player.x = 60;
+        player.y = GROUND_Y - PLAYER_SIZE;
+      }
+    }
+
+    // --- Wave Mode ---
+    function spawnWaveObstacle() {
+      if (waveBossActive) {
+        // Bossfight pattern: randomized, harder with waveBossLevel
+        let pattern = Math.floor(Math.random() * 4); // 0 = zigzag, 1 = tight gaps, 2 = moving gap, 3 = double walls
+        let gapHeight = WAVE_GAP_HEIGHT - 18 * waveBossLevel;
+        let interval = Math.max(40, WAVE_OBSTACLE_INTERVAL - 12 * waveBossLevel);
+        let minGap = 32 + 10 * waveBossLevel;
+        let maxGap = canvas.height - gapHeight - 32;
+        for (let i = 0; i < 3 + waveBossLevel; i++) {
+          let gapY;
+          if (pattern === 0) { // zigzag
+            gapY = 40 + ((i % 2 === 0) ? minGap : maxGap);
+          } else if (pattern === 1) { // tight gaps
+            gapY = 60 + Math.random() * (canvas.height - gapHeight - 120);
+          } else if (pattern === 2) { // moving gap
+            gapY = 40 + ((frameCount + i*interval) % (canvas.height - gapHeight - 40));
+          } else { // double walls
+            gapY = 50 + Math.random() * (canvas.height - gapHeight - 120);
+            // add a second wall with a very small gap
+            waveObstacles.push({x: canvas.width + i*interval + 24, gapY: gapY + gapHeight + 20, boss: true});
+          }
+          waveObstacles.push({x: canvas.width + i*interval, gapY: gapY, boss: true});
+        }
+      } else {
+        let gapY = 40 + Math.random() * (canvas.height - WAVE_GAP_HEIGHT - 80);
+        waveObstacles.push({
+          x: canvas.width,
+          gapY: gapY,
+        });
+      }
+    }
+
+    // --- Spider Mode ---
+    function spawnSpiderObstacle() {
+      let topOrBottom = Math.random() < 0.5 ? "top" : "bottom";
+      let y = topOrBottom === "bottom"
+        ? GROUND_Y - SPIDER_OBSTACLE_HEIGHT
+        : 0;
+      // Position pillar 2 pixels behind player
+      spiderObstacles.push({
+        x: canvas.width + 2, // 2 pixels "behind"
+        y: y,
+        width: SPIDER_OBSTACLE_WIDTH,
+        height: SPIDER_OBSTACLE_HEIGHT,
+        top: topOrBottom === "top"
+      });
+    }
+
+    // --- Input ---
+    let keys = {};
+    document.addEventListener("keydown", function(e) {
+      keys[e.key.toLowerCase()] = true;
+      if (mode === "classic" && (e.code === "Space" || e.key === "w" || e.key === "ArrowUp") && !player.jumping && !gameOver) {
+        player.vy = jumpPower;
+        player.jumping = true;
+      }
+      if (mode === "platformer" && (e.code === "Space" || e.key === "w" || e.key === "ArrowUp") && player.onGround && !gameOver) {
+        player.vy = jumpPower;
+        player.jumping = true;
+        player.onGround = false;
+      }
+      if (mode === "spider" && (e.code === "Space" || e.key === "w" || e.key === "ArrowUp") && player.canSpiderFlip && !gameOver) {
+        spiderFlip();
+      }
+      if (gameOver && (e.key.toLowerCase() === "r")) {
+        resetGame();
+        if (mode === "classic") spawnObstacle();
+        if (mode === "platformer") spawnPlatforms(true);
+        if (mode === "wave") spawnWaveObstacle();
+        if (mode === "spider") spawnSpiderObstacle();
+        playMusic(getRandomTrack());
+        gameLoop();
+      }
+    });
+    document.addEventListener("keyup", function(e) {
+      keys[e.key.toLowerCase()] = false;
+    });
+    canvas.addEventListener("mousedown", function() {
+      if (mode === "wave" && !gameOver) holding = true;
+      if (mode === "spider" && player.canSpiderFlip && !gameOver) spiderFlip();
+    });
+    canvas.addEventListener("mouseup", function() {
+      if (mode === "wave" && !gameOver) holding = false;
+    });
+    window.addEventListener("blur", function() {
+      holding = false;
+    });
+
+    // MOBILE CONTROLS
+    mobileLeft.addEventListener("touchstart", function(e) {
+      e.preventDefault();
+      keys["a"] = true;
+      keys["arrowleft"] = true;
+    });
+    mobileLeft.addEventListener("touchend", function(e) {
+      e.preventDefault();
+      keys["a"] = false;
+      keys["arrowleft"] = false;
+    });
+    mobileRight.addEventListener("touchstart", function(e) {
+      e.preventDefault();
+      keys["d"] = true;
+      keys["arrowright"] = true;
+    });
+    mobileRight.addEventListener("touchend", function(e) {
+      e.preventDefault();
+      keys["d"] = false;
+      keys["arrowright"] = false;
+    });
+    mobileJump.addEventListener("touchstart", function(e) {
+      e.preventDefault();
+      if (mode === "classic" && !player.jumping && !gameOver) {
+        player.vy = jumpPower;
+        player.jumping = true;
+      }
+      if (mode === "platformer" && player.onGround && !gameOver) {
+        player.vy = jumpPower;
+        player.jumping = true;
+        player.onGround = false;
+      }
+      if (mode === "wave" && !gameOver) {
+        holding = true;
+      }
+    });
+    mobileJump.addEventListener("touchend", function(e) {
+      e.preventDefault();
+      if (mode === "wave" && !gameOver) {
+        holding = false;
+      }
+    });
+    mobileFlip.addEventListener("touchstart", function(e) {
+      e.preventDefault();
+      if (mode === "spider" && player.canSpiderFlip && !gameOver) spiderFlip();
+    });
+
+    function spiderFlip() {
+      player.spiderGravity *= -1;
+      if (player.spiderGravity === 1) {
+        player.spiderY = GROUND_Y - SPIDER_SIZE;
+        player.spiderVy = 0;
+      } else {
+        player.spiderY = 0;
+        player.spiderVy = 0;
+      }
+      player.canSpiderFlip = false;
+    }
+
+    function gameLoop() {
+      if (gameOver) return;
+      updateHardModeSpeed();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+
+      // Draw ground (for classic/platformer/spider)
+      if (mode !== "wave") {
+        ctx.fillStyle = "#bbb";
+        ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+      }
+
+      // Draw player
+      if (mode === "classic" || mode === "platformer") {
+        ctx.fillStyle = "#29d";
+        ctx.fillRect(player.x+4, player.y+4, PLAYER_SIZE-8, PLAYER_SIZE-8);
+      }
+
+      // Gravity for classic/platformer
+      if (mode === "classic" || mode === "platformer") {
+        player.y += player.vy;
+        player.vy += gravity;
+      }
+
+      // --- Classic Mode Logic ---
+      if (mode === "classic") {
+        if (player.y + PLAYER_SIZE >= GROUND_Y) {
+          player.y = GROUND_Y - PLAYER_SIZE;
+          player.vy = 0;
+          player.jumping = false;
+        }
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          let obs = obstacles[i];
+          obs.x -= speed;
+          ctx.fillStyle = "#e33";
+          ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+          if (
+            player.x+8 < obs.x+obs.width-SPIDER_MARGIN &&
+            player.x+PLAYER_SIZE-8 > obs.x+SPIDER_MARGIN &&
+            player.y+8 < obs.y+obs.height-SPIDER_MARGIN &&
+            player.y+PLAYER_SIZE-8 > obs.y+SPIDER_MARGIN
+          ) {
+            gameOver = true;
+            showGameOver();
+          }
+          if (!obs.passed && obs.x + obs.width < player.x) {
+            score++;
+            obs.passed = true;
+          }
+          if (obs.x + obs.width < 0) {
+            obstacles.splice(i, 1);
+          }
+        }
+        frameCount++;
+        if (frameCount % 80 === 0) spawnObstacle();
+      }
+
+      // --- Platformer Mode Logic ---
+      if (mode === "platformer") {
+        if (keys["a"] || keys["arrowleft"]) player.x -= speed;
+        if (keys["d"] || keys["arrowright"]) player.x += speed;
+        if (player.x < 0) player.x = 0;
+        if (player.x + PLAYER_SIZE > canvas.width) player.x = canvas.width - PLAYER_SIZE;
+        player.onGround = false;
+        for (let plat of platforms) {
+          if (
+            player.x + PLAYER_SIZE > plat.x &&
+            player.x < plat.x + plat.width &&
+            player.y + PLAYER_SIZE > plat.y &&
+            player.y + PLAYER_SIZE - player.vy <= plat.y &&
+            player.vy >= 0
+          ) {
+            player.y = plat.y - PLAYER_SIZE;
+            player.vy = 0;
+            player.jumping = false;
+            player.onGround = true;
+            score++;
+          }
+        }
+        if (player.y > canvas.height) {
+          gameOver = true;
+          showGameOver();
+        }
+        for (let plat of platforms) plat.x -= speed;
+        platforms = platforms.filter(plat => plat.x + plat.width > 0);
+        while (platforms.length < 12) {
+          let lastPlat = platforms[platforms.length - 1];
+          let platY = GROUND_Y - 80 - Math.random() * 120;
+          platforms.push({
+            x: lastPlat.x + 120 + Math.random() * 60,
+            y: platY,
+            width: PLATFORM_WIDTH + Math.random() * 40,
+            height: PLATFORM_HEIGHT,
+          });
+        }
+        ctx.fillStyle = "#4a5";
+        for (let plat of platforms) ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+      }
+
+      // --- Wave Mode Logic ---
+      if (mode === "wave") {
+        ctx.save();
+        ctx.translate(player.x, player.waveY);
+        ctx.rotate(-Math.PI/6);
+        ctx.fillStyle = "#29d";
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(WAVE_SIZE, WAVE_SIZE/2);
+        ctx.lineTo(WAVE_SIZE, -WAVE_SIZE/2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        if (holding || keys["w"] || keys["arrowup"]) player.waveVy += WAVE_UP_POWER * 0.15;
+        player.waveVy += WAVE_GRAVITY;
+        player.waveY += player.waveVy;
+        player.waveVy *= 0.98;
+        if (player.waveY < 0) { player.waveY = 0; player.waveVy = 0; }
+        if (player.waveY > canvas.height - WAVE_SIZE/2) { player.waveY = canvas.height - WAVE_SIZE/2; player.waveVy = 0; }
+        // Bossfight activation
+        let nextBossScore = 20 * (waveBossLevel + 1);
+        if (!waveBossActive && score >= nextBossScore) {
+          waveBossActive = true;
+          waveBossLevel++;
+          waveBossTimer = 0;
+        }
+        // Bossfight timer: after a while, boss ends
+        if (waveBossActive) {
+          waveBossTimer++;
+          if (waveBossTimer > 500 + 100 * waveBossLevel) { // Bossfight lasts longer as level increases
+            waveBossActive = false;
+            waveBossTimer = 0;
+          }
+        }
+        // Draw obstacles
+        for (let i = waveObstacles.length - 1; i >= 0; i--) {
+          let obs = waveObstacles[i];
+          let wallColor = obs.boss ? "#fa0" : "#e33";
+          obs.x -= waveBossActive ? waveSpeed + waveBossLevel*1.4 : waveSpeed;
+          ctx.fillStyle = wallColor;
+          ctx.fillRect(obs.x, 0, WAVE_OBSTACLE_WIDTH, obs.gapY);
+          ctx.fillRect(obs.x, obs.gapY + (obs.boss ? WAVE_GAP_HEIGHT - 18*waveBossLevel : WAVE_GAP_HEIGHT), WAVE_OBSTACLE_WIDTH, canvas.height - (obs.gapY + WAVE_GAP_HEIGHT));
+          // Collision
+          if (
+            player.x+WAVE_SIZE-4 > obs.x+SPIDER_MARGIN && player.x+4 < obs.x+WAVE_OBSTACLE_WIDTH-SPIDER_MARGIN &&
+            (
+              player.waveY+4 < obs.gapY-12 ||
+              player.waveY+WAVE_SIZE/2-4 > obs.gapY + (obs.boss ? WAVE_GAP_HEIGHT-18*waveBossLevel : WAVE_GAP_HEIGHT) + 12
+            )
+          ) {
+            gameOver = true;
+            showGameOver();
+          }
+          if (!obs.passed && obs.x + WAVE_OBSTACLE_WIDTH < player.x) {
+            score++;
+            obs.passed = true;
+          }
+          if (obs.x + WAVE_OBSTACLE_WIDTH < 0) {
+            waveObstacles.splice(i, 1);
+          }
+        }
+        frameCount++;
+        // Obstacle spawn
+        if (frameCount % (waveBossActive ? Math.max(40, WAVE_OBSTACLE_INTERVAL - 12*waveBossLevel) : WAVE_OBSTACLE_INTERVAL) === 0) {
+          spawnWaveObstacle();
+        }
+        // Boss warning
+        if (waveBossActive) {
+          ctx.save();
+          ctx.globalAlpha = 0.20 + 0.10 * Math.sin(frameCount/16);
+          ctx.fillStyle = "#fa0";
+          ctx.font = "bold 38px Arial";
+          ctx.fillText("BOSSFIGHT!", 160, 100 + 10*Math.sin(frameCount/16));
+          ctx.restore();
+        }
+      }
+
+      // --- Spider Mode Logic ---
+      if (mode === "spider") {
+        ctx.save();
+        ctx.fillStyle = "#29d";
+        ctx.beginPath();
+        ctx.moveTo(player.x+SPIDER_SIZE/2, player.spiderY);
+        ctx.lineTo(player.x+SPIDER_SIZE, player.spiderY+SPIDER_SIZE/2);
+        ctx.lineTo(player.x+SPIDER_SIZE/2, player.spiderY+SPIDER_SIZE);
+        ctx.lineTo(player.x, player.spiderY+SPIDER_SIZE/2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        if (player.spiderGravity === 1 && player.spiderY < GROUND_Y - SPIDER_SIZE) player.spiderY += spiderSpeed+2;
+        if (player.spiderGravity === -1 && player.spiderY > 0) player.spiderY -= spiderSpeed+2;
+        if ((player.spiderGravity === 1 && player.spiderY >= GROUND_Y - SPIDER_SIZE) ||
+            (player.spiderGravity === -1 && player.spiderY <= 0)) player.canSpiderFlip = true;
+        else player.canSpiderFlip = false;
+        for (let i = spiderObstacles.length - 1; i >= 0; i--) {
+          let obs = spiderObstacles[i];
+          obs.x -= spiderSpeed;
+          ctx.fillStyle = "#e33";
+          ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+          if (
+            player.x+8 < obs.x+obs.width-SPIDER_MARGIN &&
+            player.x+SPIDER_SIZE-8 > obs.x+SPIDER_MARGIN
+          ) {
+            if (
+              obs.top && player.spiderY+8 < obs.y+obs.height-SPIDER_MARGIN
+              ||
+              !obs.top && player.spiderY+SPIDER_SIZE-8 > obs.y+SPIDER_MARGIN
+            ) {
+              gameOver = true;
+              showGameOver();
+            }
+          }
+          if (!obs.passed && obs.x + obs.width < player.x) {
+            score++;
+            obs.passed = true;
+          }
+          if (obs.x + obs.width < 0) {
+            spiderObstacles.splice(i, 1);
+          }
+        }
+        frameCount++;
+        if (frameCount % SPIDER_OBSTACLE_INTERVAL === 0) spawnSpiderObstacle();
+      }
+
+      ctx.fillStyle = "#333";
+      ctx.font = "24px Arial";
+      ctx.fillText("Score: " + score, 20, 40);
+      ctx.restore();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function showGameOver() {
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#fff";
+      ctx.font = "48px Arial";
+      ctx.fillText("Game Over!", 170, 180);
+      ctx.font = "24px Arial";
+      ctx.fillText("Score: " + score, 260, 220);
+      ctx.fillText("Press R to Restart", 190, 270);
+      ctx.fillText("Press F5 to change mode", 170, 310);
+      ctx.restore();
+    }
+  </script>
+</body>
+</html>
